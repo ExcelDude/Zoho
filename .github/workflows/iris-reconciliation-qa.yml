@@ -1,0 +1,27 @@
+name: Iris Trust Reconciliation QA (No Writes)
+on:
+  push:
+    branches:
+      - iris-direct-books-v2
+    paths:
+      - 'iris-finance/reconciliation/**'
+      - '.github/workflows/iris-reconciliation-qa.yml'
+  pull_request:
+    paths:
+      - 'iris-finance/reconciliation/**'
+      - '.github/workflows/iris-reconciliation-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reconciliation-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run pure, no-network reconciliation tests
+        run: node --test iris-finance/reconciliation/*.test.mjs

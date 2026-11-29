@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reconcileAdjustedTrust} from './adjusted-bank.mjs';
+const sample={pool:'BC_RENT_TRUST',cutoff:'2026-10-31',bank:{amount:'12000.00',asOf:'2026-10-31',evidenceType:'BANK_STATEMENT',evidenceId:'SYNTHETIC_BANK',adjustmentsComplete:true,adjustments:[{itemId:'d1',type:'DEPOSIT_IN_TRANSIT',amount:'500.00',asOf:'2026-10-31',evidenceId:'SYNTHETIC_DEP'},{itemId:'c1',type:'OUTSTANDING_PAYMENT',amount:'200.00',asOf:'2026-10-31',evidenceId:'SYNTHETIC_CHEQUE'}]},booksGl:{amount:'12300.00',asOf:'2026-10-31',evidenceId:'SYNTHETIC_GL',evidenceType:'BOOKS_GL'},subledger:{amount:'12300.00',asOf:'2026-10-31',evidenceId:'SYNTHETIC_SUB',evidenceType:'PRINCIPAL_SUBLEDGER'}};
+test('adjusts bank statement for deposits in transit and uncashed payments',()=>{const r=reconcileAdjustedTrust(sample);assert.equal(r.code,'BALANCED_UNAPPROVED');assert.equal(r.adjustedBankCents,1230000);assert.equal(r.adjustmentCount,2);});
+test('missing complete adjustment inventory blocks false certification',()=>{assert.equal(reconcileAdjustedTrust({...sample,bank:{...sample.bank,adjustmentsComplete:false}}).code,'INCOMPLETE');});
+test('duplicate adjustment references rejected',()=>{assert.equal(reconcileAdjustedTrust({...sample,bank:{...sample.bank,adjustments:[sample.bank.adjustments[0],sample.bank.adjustments[0]]}}).code,'INVALID_ADJUSTMENT');});
+test('bank and GL differ after adjustments',()=>{const r=reconcileAdjustedTrust({...sample,booksGl:{...sample.booksGl,amount:'12299.00'}});assert.equal(r.code,'OUT_OF_BALANCE');assert.equal(r.varianceCents.bankVsBooks,100);});
+test('reject adjustments from different cutoffs',()=>{const a={...sample.bank.adjustments[0],asOf:'2026-11-26'};assert.equal(reconcileAdjustedTrust({...sample,bank:{...sample.bank,adjustments:[a]}}).code,'INVALID_ADJUSTMENT');});
