@@ -24,4 +24,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run pure, no-network reconciliation tests
-        run: node --test iris-finance/reconciliation/reconciliation.test.mjs
+        run: node --test iris-finance/reconciliation/*.test.mjs
