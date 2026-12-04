@@ -61,7 +61,7 @@ assert.equal(good.status,'REVERSAL_REVIEW_ONLY');
 assert.deepEqual(good.reverseChargeAllocations.map(x=>x.amountCents),[-300000]);
 assert.equal(good.reverseUnappliedCents,0);
 assert.equal(good.postingAllowed,false);
-assert.equal(reverse(over).reverseUnappliedCents,-50000);
+assert.equal(reverse(over,{...returned,amountCents:350000}).reverseUnappliedCents,-50000);
 for(const r of [
  {...returned,amountCents:299999},
  {...returned,originalReceiptId:'OTHER'},
