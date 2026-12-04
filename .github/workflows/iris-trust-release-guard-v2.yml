@@ -1,0 +1,34 @@
+name: Iris Trust Reversal and Deposit Regression
+on:
+  pull_request:
+    paths:
+      - 'iris-finance/trust/**'
+      - 'iris-finance/deposits/**'
+      - '.github/workflows/iris-trust-release-guard-v2.yml'
+  push:
+    branches:
+      - iris-trust-reversal-deposit-guard-v2
+    paths:
+      - 'iris-finance/trust/**'
+      - 'iris-finance/deposits/**'
+      - '.github/workflows/iris-trust-release-guard-v2.yml'
+permissions:
+  contents: read
+jobs:
+  preview-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax verification
+        run: |
+          node --check iris-finance/trust/rent_trust_ledger.mjs
+          node --check iris-finance/deposits/deposit_ledger.mjs
+          node --check iris-finance/trust/rent_trust_ledger.test.mjs
+          node --check iris-finance/deposits/deposit_ledger.test.mjs
+      - name: Rent trust reversal regression
+        run: node iris-finance/trust/rent_trust_ledger.test.mjs
+      - name: Tenant deposit insufficient-funds regression
+        run: node iris-finance/deposits/deposit_ledger.test.mjs
