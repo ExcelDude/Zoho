@@ -49,9 +49,15 @@ export function buildTenantDepositLedger({tenantId,leaseId,propertyId,openingSec
   if(e.type==='AUTHORIZED_DEDUCTION'&&e.deductionAuthorized!==true){issues.push('DEDUCTION_AUTHORIZATION_REQUIRED');continue}
   if(e.type==='OWNER_HANDOFF'&&(controls.placementOnlyApproved!==true||e.handoffApproved!==true)){issues.push('PLACEMENT_HANDOFF_NOT_AUTHORIZED');continue}
   const amount=decrease.has(e.type)?-e.amountCents:e.amountCents;
+  // Reject an unfunded withdrawal before mutating the preview or emitting an entry.
+  // A HOLD must never produce a negative tenant principal in the returned ledger.
+  if((isPet?pet:security)+amount<0){
+   issues.push('NEGATIVE_DEPOSIT_SUBLEDGER');
+   excluded.push({eventId:e.eventId,reason:'UNFUNDED_DEPOSIT_WITHDRAWAL'});
+   continue;
+  }
   if(isPet)pet+=amount;else security+=amount;
   entries.push({eventId:e.eventId,type:e.type,eventDate:e.eventDate,depositType:e.depositType,signedAmountCents:amount,booksEvidenceId:e.booksEvidenceId});
-  if(security<0||pet<0)issues.push('NEGATIVE_DEPOSIT_SUBLEDGER');
  }
  entries.sort((a,b)=>a.eventDate.localeCompare(b.eventDate)||a.eventId.localeCompare(b.eventId));
  return {tenantId,leaseId,propertyId,securityCents:security,petCents:pet,totalPrincipalCents:security+pet,entries,excluded,
