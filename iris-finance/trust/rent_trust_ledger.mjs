@@ -11,6 +11,7 @@ const distinct = a => new Set(a).size === a.length;
 
 export function previewRentTrustLedger({cutoff,opening=[],events=[],controls={}}={}) {
  const issues=[],excluded=[],entries=[],balance=new Map(),openings=new Set(),eventIds=new Set(),bankIds=new Set(),booksIds=new Set();
+ const clearedOriginals=new Map(),reversedOriginals=new Set();
  let suspenseCents=0;
  if(!validDate(cutoff)) issues.push('INVALID_CUTOFF');
  if(!Array.isArray(opening)||!Array.isArray(events)) return {status:'HOLD',issues:['INVALID_COLLECTIONS'],postingAllowed:false};
@@ -58,8 +59,27 @@ export function previewRentTrustLedger({cutoff,opening=[],events=[],controls={}}
   if(e.type==='IDENTIFIED_SUSPENSE_TRANSFER'&&(e.allocationApproved!==true||suspenseCents<e.amountCents)){issues.push('SUSPENSE_RELEASE_NOT_APPROVED_OR_FUNDED');continue}
   let direction=POSITIVE.has(e.type)?1:-1;
   if(e.type==='REVERSAL'){
-    if(!e.reversalOf||!e.reversalApproved||!['CREDIT','DEBIT'].includes(e.reversalDirection)){issues.push('INVALID_REVERSAL');continue}
-    direction=e.reversalDirection==='CREDIT'?1:-1;
+    const original=clearedOriginals.get(e.reversalOf);
+    if(!e.reversalOf||!e.reversalApproved||!['CREDIT','DEBIT'].includes(e.reversalDirection)){
+      issues.push('INVALID_REVERSAL');continue;
+    }
+    if(!original||reversedOriginals.has(e.reversalOf)||e.eventDate<original.eventDate){
+      issues.push('MISSING_DUPLICATE_OR_OUT_OF_ORDER_REVERSAL_ORIGINAL');continue;
+    }
+    // Suspense correction has distinct accounting rules and cannot be inferred from owner deltas.
+    if(!['RENT_RECEIPT','OWNER_TOP_UP','OWNER_PAYOUT','AUTHORIZED_OWNER_EXPENSE','FEE_TRANSFER'].includes(original.type)){
+      issues.push('UNSUPPORTED_REVERSAL_EVENT_KIND');continue;
+    }
+    const sameSlices=allocations.length===original.allocations.length&&allocations.every(a=>
+      original.allocations.some(b=>a.ownerId===b.ownerId&&a.propertyId===b.propertyId&&
+       a.ownershipSnapshotId===b.ownershipSnapshotId&&a.amountCents===b.amountCents));
+    if(e.amountCents!==original.amountCents||!sameSlices){
+      issues.push('REVERSAL_ORIGINAL_AMOUNT_OR_OWNER_SPLIT_MISMATCH');continue;
+    }
+    direction=-original.direction;
+    if(e.reversalDirection!==(direction===1?'CREDIT':'DEBIT')){
+      issues.push('REVERSAL_DIRECTION_MISMATCH');continue;
+    }
   }
   // Atomic all-or-nothing evaluation of the event.
   if(allocations.some(a=>balance.get(a.ownerId+'|'+a.propertyId+'|'+a.ownershipSnapshotId)+direction*a.amountCents<0)){
@@ -69,6 +89,9 @@ export function previewRentTrustLedger({cutoff,opening=[],events=[],controls={}}
   if(e.type==='IDENTIFIED_SUSPENSE_TRANSFER')suspenseCents-=e.amountCents;
   entries.push({eventId:e.eventId,type:e.type,suspenseDeltaCents:e.type==='IDENTIFIED_SUSPENSE_TRANSFER'?-e.amountCents:0,
     ownerDeltas:allocations.map(a=>({ownerId:a.ownerId,propertyId:a.propertyId,ownershipSnapshotId:a.ownershipSnapshotId,signedCents:direction*a.amountCents}))});
+  if(e.type==='REVERSAL')reversedOriginals.add(e.reversalOf);
+  else clearedOriginals.set(e.eventId,{type:e.type,eventDate:e.eventDate,amountCents:e.amountCents,direction,
+    allocations:allocations.map(a=>({ownerId:a.ownerId,propertyId:a.propertyId,ownershipSnapshotId:a.ownershipSnapshotId,amountCents:a.amountCents}))});
  }
  const balances=[...balance].map(([key,amountCents])=>({key,amountCents})).sort((a,b)=>a.key.localeCompare(b.key));
  const ownerPrincipalCents=balances.reduce((s,a)=>s+a.amountCents,0);
