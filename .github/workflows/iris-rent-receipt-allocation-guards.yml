@@ -1,0 +1,28 @@
+name: Iris Rent Receipt Allocation Guards
+on:
+  push:
+    branches:
+      - iris-rent-receipt-allocation-guards-v1
+    paths:
+      - 'iris-finance/integration/rent_receipt_allocation_preview.*'
+      - '.github/workflows/iris-rent-receipt-allocation-guards.yml'
+  pull_request:
+    paths:
+      - 'iris-finance/integration/rent_receipt_allocation_preview.*'
+      - '.github/workflows/iris-rent-receipt-allocation-guards.yml'
+permissions:
+  contents: read
+jobs:
+  receipt-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: |
+          node --check iris-finance/integration/rent_receipt_allocation_preview.mjs
+          node --check iris-finance/integration/rent_receipt_allocation_preview.test.mjs
+      - name: Receipt and NSF negative-path tests
+        run: node iris-finance/integration/rent_receipt_allocation_preview.test.mjs
