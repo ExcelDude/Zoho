@@ -65,6 +65,6 @@ export function planNsfReversal({original,returned,priorReturnIds=[],controls={}
  if(issues.length)return hold(issues,{originalReceiptId:original?.receiptId??null,returnId:returned?.returnId??null});
  return {status:'REVERSAL_REVIEW_ONLY',originalReceiptId:original.receiptId,returnId:returned.returnId,
   reverseChargeAllocations:original.allocations.map(a=>({...a,amountCents:-a.amountCents})),
-  reverseUnappliedCents:-original.unappliedCents,originalAmountCents:original.amountCents,
+  reverseUnappliedCents:original.unappliedCents===0?0:-original.unappliedCents,originalAmountCents:original.amountCents,
   requiresOriginalImmutableEvent:true,requiresNewReversalEvent:true,...safe};
 }
